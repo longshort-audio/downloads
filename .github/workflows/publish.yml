@@ -1,0 +1,35 @@
+# Turns a finished installer on a branch named incoming-<name> into a release named <name>, then the branch can go.
+name: Publish an installer
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Product and version, such as plum-2.4.0
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NAME: ${{ inputs.name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the name
+        run: '[[ "$NAME" =~ ^[a-z][a-z-]*-[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: incoming-${{ inputs.name }}
+          persist-credentials: false
+      - name: Check the file and publish it
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(*.dmg)
+          [ "${#files[@]}" -eq 1 ]
+          file="${files[0]}"
+          [ "$(echo "${file%.dmg}" | tr '[:upper:]' '[:lower:]')" = "$NAME" ]
+          sha256sum -c "$file.sha256"
+          gh release create "$NAME" "$file" "$file.sha256" --target main --latest=false --title "${file%.dmg}" --notes-file notes.md
