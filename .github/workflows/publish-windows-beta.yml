@@ -1,0 +1,42 @@
+# Turns a Windows beta on a branch named incoming-<product>-windows-beta into the pre-release <product>-windows-beta.
+# One fixed place per product: a new beta replaces the file. It never touches a Mac release.
+name: Publish a Windows beta
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: The product, such as zest
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PRODUCT: ${{ inputs.product }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the name
+        run: '[[ "$PRODUCT" =~ ^(plum|zest|pepper)$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: incoming-${{ inputs.product }}-windows-beta
+          persist-credentials: false
+      - name: Check the file and publish it
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          dmg=(*.dmg); [ "${#dmg[@]}" -eq 0 ]
+          files=(*.exe); [ "${#files[@]}" -eq 1 ]
+          file="${files[0]}"; name="${PRODUCT^}"; tag="$PRODUCT-windows-beta"
+          [ "$file" = "$name-Windows-beta.exe" ]
+          [ "$(head -c 2 "$file")" = "MZ" ]
+          sha256sum -c "$file.sha256"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$file" "$file.sha256" --clobber
+            gh release edit "$tag" --prerelease --notes-file notes.md
+          else
+            gh release create "$tag" "$file" "$file.sha256" --target main --prerelease --latest=false --title "$name for Windows (beta)" --notes-file notes.md
+          fi
