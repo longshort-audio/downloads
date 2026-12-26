@@ -19,7 +19,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Check the name
-        run: '[[ "$PRODUCT" =~ ^(plum|zest|pepper)$ ]]'
+        run: '[[ "$PRODUCT" =~ ^(plum|zest|pepper|tamarind)$ ]]'
       - uses: actions/checkout@v4
         with:
           ref: incoming-${{ inputs.product }}-windows-beta
